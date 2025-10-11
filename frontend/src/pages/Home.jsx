@@ -44,149 +44,174 @@ function Home() {
     
   }
 
-  const speak=(text)=>{
-    const utterence=new SpeechSynthesisUtterance(text)
-    utterence.lang = 'hi-IN';
-    const voices =window.speechSynthesis.getVoices()
-    const hindiVoice = voices.find(v => v.lang === 'hi-IN');
-    if (hindiVoice) {
-      utterence.voice = hindiVoice;
-    }
+const speak = (text) => {
+  if (!text) return;
 
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'hi-IN';
 
-    isSpeakingRef.current=true
-    utterence.onend=()=>{
-        setAiText("");
-  isSpeakingRef.current = false;
-  setTimeout(() => {
-    startRecognition(); // ⏳ Delay se race condition avoid hoti hai
-  }, 800);
+  const speakWithVoice = () => {
+    const voices = synth.getVoices();
+    // Try Hindi voice, fallback to any English voice
+    const voice = voices.find(v => v.lang === 'hi-IN') || voices.find(v => v.lang.startsWith('en'));
+    if (voice) utterance.voice = voice;
+
+    isSpeakingRef.current = true;
+    utterance.onend = () => {
+      setAiText("");
+      isSpeakingRef.current = false;
+      setTimeout(() => startRecognition(), 800); // resume recognition
+    };
+
+    try {
+      synth.cancel(); // stop any ongoing speech
+      synth.speak(utterance);
+      console.log("🗣️ Speaking:", text);
+    } catch (err) {
+      console.error("Speech error:", err);
     }
-   synth.cancel(); // 🛑 pehle se koi speech ho to band karo
-synth.speak(utterence);
+  };
+
+  // If voices not loaded yet, wait for them
+  if (synth.getVoices().length === 0) {
+    synth.onvoiceschanged = speakWithVoice;
+  } else {
+    speakWithVoice();
   }
+};
 
-  const handleCommand=(data)=>{
-    const {type,userInput,response}=data
-      speak(response);
-    
-    if (type === 'google-search') {
-      const query = encodeURIComponent(userInput);
-      window.open(`https://www.google.com/search?q=${query}`, '_blank');
-    }
-     if (type === 'calculator-open') {
-  
-      window.open(`https://www.google.com/search?q=calculator`, '_blank');
-    }
-     if (type === "instagram-open") {
-      window.open(`https://www.instagram.com/`, '_blank');
-    }
-    if (type ==="facebook-open") {
-      window.open(`https://www.facebook.com/`, '_blank');
-    }
-     if (type ==="weather-show") {
-      window.open(`https://www.google.com/search?q=weather`, '_blank');
-    }
+const handleCommand = (data) => {
+  const { type, userInput, response } = data;
 
-    if (type === 'youtube-search' || type === 'youtube-play') {
-      const query = encodeURIComponent(userInput);
-      window.open(`https://www.youtube.com/results?search_query=${query}`, '_blank');
-    }
+  speak(response); // speak the AI response
 
+  // handle different user intents
+  if (type === 'google-search') {
+    const query = encodeURIComponent(userInput);
+    window.open(`https://www.google.com/search?q=${query}`, '_blank');
   }
+  if (type === 'calculator-open') {
+    window.open(`https://www.google.com/search?q=calculator`, '_blank');
+  }
+  if (type === 'instagram-open') {
+    window.open(`https://www.instagram.com/`, '_blank');
+  }
+  if (type === 'facebook-open') {
+    window.open(`https://www.facebook.com/`, '_blank');
+  }
+  if (type === 'weather-show') {
+    window.open(`https://www.google.com/search?q=weather`, '_blank');
+  }
+  if (type === 'youtube-search' || type === 'youtube-play') {
+    const query = encodeURIComponent(userInput);
+    window.open(`https://www.youtube.com/results?search_query=${query}`, '_blank');
+  }
+};
+
 
 useEffect(() => {
   const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SpeechRecognition) {
+    console.error("SpeechRecognition not supported in this browser.");
+    return;
+  }
+
   const recognition = new SpeechRecognition();
-
   recognition.continuous = true;
-  recognition.lang = 'en-US';
   recognition.interimResults = false;
-
+  recognition.lang = navigator.language || 'en-US';
   recognitionRef.current = recognition;
 
-  let isMounted = true;  // flag to avoid setState on unmounted component
+  let isMounted = true;
 
-  // Start recognition after 1 second delay only if component still mounted
-  const startTimeout = setTimeout(() => {
+  const startRecognitionSafe = () => {
     if (isMounted && !isSpeakingRef.current && !isRecognizingRef.current) {
       try {
         recognition.start();
-        console.log("Recognition requested to start");
-      } catch (e) {
-        if (e.name !== "InvalidStateError") {
-          console.error(e);
+        console.log("🎤 Recognition started");
+      } catch (err) {
+        if (err.name === "InvalidStateError") {
+          console.warn("⚠️ Already listening or not ready.");
+        } else {
+          console.error("Start error:", err);
         }
       }
     }
-  }, 1000);
+  };
+
+  // Initial start with delay (Edge-safe)
+  const startTimeout = setTimeout(() => startRecognitionSafe(), 1500);
 
   recognition.onstart = () => {
+    console.log("✅ Listening...");
     isRecognizingRef.current = true;
     setListening(true);
   };
 
   recognition.onend = () => {
+    console.log("🛑 Recognition ended");
     isRecognizingRef.current = false;
     setListening(false);
+
+    // Edge-safe restart after delay
     if (isMounted && !isSpeakingRef.current) {
       setTimeout(() => {
-        if (isMounted) {
-          try {
-            recognition.start();
-            console.log("Recognition restarted");
-          } catch (e) {
-            if (e.name !== "InvalidStateError") console.error(e);
-          }
-        }
-      }, 1000);
+        console.log("🔁 Trying to restart listening...");
+        startRecognitionSafe();
+      }, 2500);
     }
   };
 
   recognition.onerror = (event) => {
-    console.warn("Recognition error:", event.error);
+    console.warn("⚠️ Recognition error:", event.error);
     isRecognizingRef.current = false;
     setListening(false);
-    if (event.error !== "aborted" && isMounted && !isSpeakingRef.current) {
+
+    // Avoid infinite loop for Edge errors
+    if (
+      event.error !== "aborted" &&
+      event.error !== "no-speech" &&
+      event.error !== "audio-capture" &&
+      isMounted &&
+      !isSpeakingRef.current
+    ) {
       setTimeout(() => {
-        if (isMounted) {
-          try {
-            recognition.start();
-            console.log("Recognition restarted after error");
-          } catch (e) {
-            if (e.name !== "InvalidStateError") console.error(e);
-          }
-        }
-      }, 1000);
+        console.log("🔁 Restarting after recoverable error...");
+        startRecognitionSafe();
+      }, 3000);
+    } else if (event.error === "no-speech" || event.error === "audio-capture") {
+      console.warn("🎧 No mic input detected — check microphone settings.");
     }
   };
 
   recognition.onresult = async (e) => {
     const transcript = e.results[e.results.length - 1][0].transcript.trim();
-    if (transcript.toLowerCase().includes(userData.assistantName.toLowerCase())) {
-      setAiText("");
-      setUserText(transcript);
+    console.log("🗣️ Heard:", transcript);
+
+    if (userData && transcript.toLowerCase().includes(userData.assistantName.toLowerCase())) {
       recognition.stop();
       isRecognizingRef.current = false;
       setListening(false);
-      const data = await getGeminiResponse(transcript);
-      handleCommand(data);
-      setAiText(data.response);
-      setUserText("");
+      setUserText(transcript);
+
+      try {
+        const data = await getGeminiResponse(transcript);
+        handleCommand(data);
+        setAiText(data.response);
+        setUserText("");
+      } catch (error) {
+        console.error("Gemini response error:", error);
+      }
     }
   };
-
-
-    const greeting = new SpeechSynthesisUtterance(`Hello ${userData.name}, what can I help you with?`);
-    greeting.lang = 'hi-IN';
-   
-    window.speechSynthesis.speak(greeting);
- 
 
   return () => {
     isMounted = false;
     clearTimeout(startTimeout);
-    recognition.stop();
+    try {
+      recognition.stop();
+    } catch {}
     setListening(false);
     isRecognizingRef.current = false;
   };
@@ -207,9 +232,11 @@ useEffect(() => {
 <h1 className='text-white font-semibold text-[19px]'>History</h1>
 
 <div className='w-full h-[400px] gap-[20px] overflow-y-auto flex flex-col truncate'>
-  {userData.history?.map((his)=>(
-    <div className='text-gray-200 text-[18px] w-full h-[30px]  '>{his}</div>
-  ))}
+  {userData.history?.map((his) => (
+  <div key={his} className='text-gray-200 text-[18px] w-full h-[30px]'>
+    {his}
+  </div>
+))}
 
 </div>
 
