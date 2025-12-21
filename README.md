@@ -5,16 +5,16 @@ The application integrates Google Gemini API for intelligent responses, supports
 🚀 Features
 
 🔐 User Authentication
-Secure login & signup
-JWT-based authentication
+Secure login & signup,
+JWT-based authentication,and 
 Protected routes
 
 🤖 AI Chatbot
-Intelligent responses using Gemini API
+Intelligent responses using Gemini API,
 Real-time conversational experience
 
 📁 File Uploads
-Upload files using Multer
+Upload files using Multer to 
 Store metadata securely in MongoDB
 
 ☁️ Cloud Database
@@ -31,20 +31,22 @@ User-friendly chat interface
 🛠️ Tech Stack
 
 Frontend
-React
-React Router
-Axios
-Tailwind CSS (if used)
+
+React,
+React Router,
+Axios, and
+Tailwind CSS 
 
 Backend
-Node.js
-Express.js
-MongoDB Atlas
-Mongoose
-Multer
+
+Node.js,
+Express.js,
+MongoDB Atlas,
+Mongoose,
+Multer, and 
 JWT Authentication
 
-AI Integration
+AI Integration is 
 Google Gemini API
 
 🔐 Environment Variables
