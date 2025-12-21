@@ -59,3 +59,15 @@ Google Gemini API
 | `PORT`           | Backend server port               |
 
 
+
+🎯 Learning Outcomes
+
+Implemented full-stack authentication
+
+Integrated AI APIs in real-world applications
+
+Built scalable REST APIs
+
+Hands-on experience with MongoDB Atlas
+
+Managed file uploads securely
